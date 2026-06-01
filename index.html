@@ -1,0 +1,643 @@
+import React, { useState, useEffect, useRef } from 'react';
+
+// SVG Icons
+const Icons = {
+  Check: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>,
+  ArrowRight: () => <svg className="w-4 h-4 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>,
+  Send: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>,
+  Sparkles: () => <svg className="w-5 h-5 mr-2 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>,
+  Alert: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>,
+  Share: () => <svg className="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>,
+  Settings: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>,
+  Close: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+};
+
+const FormattedText = ({ text }) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1.5 text-sm md:text-base leading-relaxed">
+      {lines.map((line, i) => {
+        if (!line.trim()) return <div key={i} className="h-2"></div>;
+        if (line.startsWith('### ')) return <h4 key={i} className="text-lg font-bold mt-4 mb-2 text-slate-800">{formatInline(line.slice(4))}</h4>;
+        if (line.startsWith('## ')) return <h3 key={i} className="text-xl font-bold mt-5 mb-3 text-slate-800 border-b pb-1">{formatInline(line.slice(3))}</h3>;
+        if (line.startsWith('# ')) return <h2 key={i} className="text-2xl font-black mt-6 mb-4 text-slate-900">{formatInline(line.slice(2))}</h2>;
+        if (line.startsWith('- ')) return <li key={i} className="ml-5 list-disc marker:text-slate-400">{formatInline(line.slice(2))}</li>;
+        if (line.match(/^\d+\.\s/)) return <li key={i} className="ml-5 list-decimal marker:font-medium">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>;
+        if (line.startsWith('> ')) return <blockquote key={i} className="border-l-4 border-indigo-300 pl-4 py-1 text-slate-600 bg-slate-50 italic">{formatInline(line.slice(2))}</blockquote>;
+        return <p key={i}>{formatInline(line)}</p>;
+      })}
+    </div>
+  );
+};
+
+const formatInline = (text) => {
+  const parts = text.split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index} className="font-bold text-slate-900">{part.slice(2, -2)}</strong>;
+    }
+    return <span key={index}>{part}</span>;
+  });
+};
+
+export default function App() {
+  const [step, setStep] = useState(1);
+  const [businessData, setBusinessData] = useState({
+    type: 'note・Tips等（テキスト記事販売）',
+    theme: '',
+    conditions: ''
+  });
+  
+  const [chatHistory, setChatHistory] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [phase, setPhase] = useState('chat'); // 'chat' | 'proposal_wait' | 'done'
+
+  // 設定関連のState
+  const [showSettings, setShowSettings] = useState(false);
+  const [userApiKey, setUserApiKey] = useState('');
+  const [tempApiKey, setTempApiKey] = useState('');
+  const [isSaved, setIsSaved] = useState(false);
+
+  const chatEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // 初回マウント時の処理 (robotsタグ追加 & APIキー読み込み)
+  useEffect(() => {
+    // 1. 検索エンジンにインデックスされないようにrobotsメタタグを動的に追加
+    let meta = document.querySelector('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'noindex, nofollow';
+
+    // 2. LocalStorageから保存済みのAPIキーを取得
+    const savedKey = localStorage.getItem('geminiApiKey');
+    if (savedKey) {
+      setUserApiKey(savedKey);
+      setTempApiKey(savedKey);
+    }
+  }, []);
+
+  // Auto scroll to bottom
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatHistory, isLoading]);
+
+  // APIキーの保存処理
+  const handleSaveApiKey = () => {
+    localStorage.setItem('geminiApiKey', tempApiKey);
+    setUserApiKey(tempApiKey);
+    setIsSaved(true);
+    
+    // 保存後、少し待ってからモーダルを閉じて元の状態に戻す
+    setTimeout(() => {
+      setIsSaved(false);
+      setShowSettings(false);
+    }, 1500);
+  };
+
+  const callGemini = async (currentHistory) => {
+    setIsLoading(true);
+    setErrorMsg('');
+    
+    // ユーザーが設定したキーがあればそれを使用。無い場合は実行環境に依存する空文字列。
+    const activeKey = userApiKey || "";
+    // 最新の安定版 Gemini 2.5 Flash モデルを指定
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${activeKey}`;
+
+    const contents = currentHistory.map(msg => ({
+      role: msg.role === 'ai' ? 'model' : 'user',
+      parts: [{ text: msg.text }]
+    }));
+
+    const payload = { contents };
+
+    try {
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!response.ok) {
+        if (response.status === 400 || response.status === 403) {
+           throw new Error("APIキーが正しくないか、無効です。設定から正しいAPIキーを入力してください。");
+        }
+        throw new Error(`API Request failed with status ${response.status}`);
+      }
+      
+      const data = await response.json();
+      if (!data.candidates || data.candidates.length === 0) {
+        throw new Error("応答が生成されませんでした。");
+      }
+      
+      const responseText = data.candidates[0].content.parts[0].text;
+      return responseText;
+    } catch (error) {
+      console.error("Gemini API Error:", error);
+      setErrorMsg(error.message || "通信エラーが発生しました。しばらく待ってから再度お試しください。");
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleStartDesign = async () => {
+    if (!businessData.theme.trim() || !businessData.conditions.trim()) {
+      setErrorMsg("テーマと固有条件を入力してください。");
+      return;
+    }
+    
+    setStep(2);
+    setPhase('chat');
+    
+    const initialPromptText = `あなたは${businessData.type}のプロフェッショナルです。私は「${businessData.theme}」に関する収益化を目指しています。
+私の固有条件は以下の通りです：
+${businessData.conditions}
+
+この目標達成のために、商品の設計を行いたいです。
+あなたが必要とする情報を私に質問する形で**必ず1問ずつ**集めてください。
+商品の提案は全情報が揃うまで一切出さないでください。まずは最初の質問を1つだけ投げかけてください。`;
+
+    const initialMsg = { role: 'user', text: initialPromptText, hidden: true };
+    const newHistory = [initialMsg];
+    setChatHistory(newHistory);
+    
+    const aiResponse = await callGemini(newHistory);
+    if (aiResponse) {
+      setChatHistory([...newHistory, { role: 'ai', text: aiResponse }]);
+    }
+  };
+
+  const handleSendMessage = async (text) => {
+    if (!text.trim()) return;
+    const userMsg = { role: 'user', text };
+    const newHistory = [...chatHistory, userMsg];
+    setChatHistory(newHistory);
+    
+    const aiResponse = await callGemini(newHistory);
+    if (aiResponse) {
+      setChatHistory([...newHistory, { role: 'ai', text: aiResponse }]);
+    }
+  };
+
+  const handleRequestProposal = async () => {
+    setPhase('proposal_wait');
+    const target = step === 2 ? "最高の商品（コンテンツ/記事など）" : "具体的な集客戦略";
+    const promptText = `ヒアリングは以上です。これまでの情報を全て踏まえて、${target}の設計案を提示してください。`;
+    
+    const requestMsg = { role: 'user', text: promptText, hidden: true };
+    const newHistory = [...chatHistory, requestMsg];
+    setChatHistory(newHistory);
+    
+    const aiResponse = await callGemini(newHistory);
+    if (aiResponse) {
+      setChatHistory([...newHistory, { role: 'ai', text: aiResponse }]);
+      setPhase('done');
+    } else {
+      setPhase('chat'); 
+    }
+  };
+
+  const handleNextStep = async () => {
+    const nextStepNum = step + 1;
+    setStep(nextStepNum);
+    
+    let nextPromptText = "";
+    
+    if (nextStepNum === 3) {
+      setPhase('chat');
+      nextPromptText = `次に、先ほど設計した商品について集客戦略を組みたいです。SNSマーケティング等の専門家として、ターゲットに届いて購入されるまでの道筋を設計するため、必要な情報を**必ず1問ずつ**質問してください。戦略の提案は全情報が揃うまで一切出さないでください。まずは集客に関する最初の質問を1つだけ投げかけてください。`;
+    } 
+    else if (nextStepNum === 4) {
+      setPhase('proposal_wait');
+      nextPromptText = `先ほどあなたが提案した企画（商品設計と集客戦略）を批判的にレビューしてください。
+1. 売れない（読まれない・クリックされない）理由
+2. ターゲットに刺さらない理由
+3. 競合（他の無料記事や同ジャンルの発信者）に負けるリスク
+この3つの観点からそれぞれ3つずつ欠点を指摘してください。褒める言葉や遠慮は一切禁止で、厳しくボロクソに批判してください。
+その後、上の批判を全部踏まえて、さらに強化した【改善案】を作成してください。`;
+    }
+    else if (nextStepNum === 5) {
+      setPhase('proposal_wait');
+      nextPromptText = `ここまでのやり取りで、商品設計と集客設計、およびその改善案が完了しました。この2つの間に矛盾や整合性の問題がないか【統合検証】してください。
+1. 商品の魅力は集客チャネルで適切に伝わるか
+2. ターゲットの行動パターンと購入導線が合っているか
+3. 想定される労力やコストに対して採算が取れるか
+問題点があれば具体的に指摘し、すべてをクリアにした【最終版の戦略ロードマップ】を作成してください。`;
+    }
+
+    const nextPromptMsg = { role: 'user', text: nextPromptText, hidden: true };
+    const newHistory = [...chatHistory, nextPromptMsg];
+    setChatHistory(newHistory);
+    
+    const aiResponse = await callGemini(newHistory);
+    if (aiResponse) {
+      setChatHistory([...newHistory, { role: 'ai', text: aiResponse }]);
+      setPhase('done');
+    } else {
+      setPhase('chat');
+    }
+  };
+
+  const stepsConfig = [
+    { num: 1, title: '初期設定' },
+    { num: 2, title: '商品設計' },
+    { num: 3, title: '集客設計' },
+    { num: 4, title: '自己批判' },
+    { num: 5, title: '統合検証' },
+  ];
+
+  const getStepDescription = () => {
+    switch(step) {
+      case 2: return "AIに質問させ、解像度の高い情報を引き出して最強の商品を作ります。";
+      case 3: return "作った商品をどう売るか？AIの質問に答えて集客導線を設計します。";
+      case 4: return "AIにあえて「売れない理由」を厳しく指摘させ、弱点を潰します。";
+      case 5: return "商品と集客の間に矛盾がないか検証し、最終ロードマップを完成させます。";
+      default: return "";
+    }
+  };
+
+  const handleCopyClipboard = () => {
+    const textToCopy = chatHistory.filter(msg => !msg.hidden).map(msg => `${msg.role === 'user' ? 'あなた' : 'AI'}: ${msg.text}`).join('\n\n');
+    
+    const textArea = document.createElement("textarea");
+    textArea.value = textToCopy;
+    document.body.appendChild(textArea);
+    textArea.select();
+    try {
+      document.execCommand('copy');
+      const btn = document.getElementById('copy-btn');
+      if(btn) {
+        const originalText = btn.innerHTML;
+        btn.innerHTML = `<span class="flex items-center"><svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>コピーしました</span>`;
+        setTimeout(() => btn.innerHTML = originalText, 2000);
+      }
+    } catch (err) {
+      console.error('Failed to copy', err);
+    }
+    document.body.removeChild(textArea);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-20 relative">
+      
+      {/* Header & Navigation */}
+      <header className="bg-white border-b sticky top-0 z-10 shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 py-4 md:px-6">
+          <div className="flex items-center justify-between mb-4">
+            <h1 className="text-xl md:text-2xl font-bold text-indigo-700 flex items-center">
+              <Icons.Sparkles />
+              AI副業設計アシスタント
+            </h1>
+            
+            <div className="flex items-center space-x-3">
+              <span className="hidden md:inline-block text-xs bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full font-semibold">プロンプト自動化ツール</span>
+              <button 
+                onClick={() => {
+                  setTempApiKey(userApiKey);
+                  setShowSettings(true);
+                }}
+                className="p-2 text-slate-500 hover:bg-slate-100 rounded-full transition-colors flex items-center"
+                title="API設定"
+              >
+                <Icons.Settings />
+              </button>
+            </div>
+          </div>
+          
+          {/* Progress Bar */}
+          <div className="flex items-center justify-between relative">
+            <div className="absolute left-0 top-1/2 transform -translate-y-1/2 w-full h-1 bg-gray-200 rounded-full z-0"></div>
+            <div className="absolute left-0 top-1/2 transform -translate-y-1/2 h-1 bg-indigo-500 rounded-full z-0 transition-all duration-500" style={{ width: `${((step - 1) / 4) * 100}%` }}></div>
+            
+            {stepsConfig.map((s) => (
+              <div key={s.num} className="relative z-10 flex flex-col items-center">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors duration-300 ${step >= s.num ? 'bg-indigo-600 text-white shadow-md' : 'bg-white border-2 border-gray-300 text-gray-400'}`}>
+                  {step > s.num ? <Icons.Check /> : s.num}
+                </div>
+                <span className={`text-[10px] md:text-xs mt-1 ${step >= s.num ? 'text-indigo-800 font-semibold' : 'text-gray-400'}`}>{s.title}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Settings Modal Overlay */}
+      {showSettings && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+              <h3 className="font-bold text-slate-800 flex items-center">
+                <Icons.Settings />
+                <span className="ml-2">システム設定</span>
+              </h3>
+              <button onClick={() => setShowSettings(false)} className="text-slate-400 hover:text-slate-600">
+                <Icons.Close />
+              </button>
+            </div>
+            <div className="p-6">
+              <div className="mb-6">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Gemini API Key
+                </label>
+                <p className="text-xs text-slate-500 mb-3 leading-relaxed">
+                  ご自身のGoogle Gemini APIキーを入力してください。<br/>
+                  ※入力内容はブラウザ（Local Storage）にのみ安全に保存され、外部サーバーへは送信されません。
+                </p>
+                <input 
+                  type="password" 
+                  placeholder="AIzaSy..."
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow font-mono"
+                  value={tempApiKey}
+                  onChange={(e) => setTempApiKey(e.target.value)}
+                />
+              </div>
+              
+              <div className="flex justify-end gap-3">
+                <button 
+                  onClick={() => setShowSettings(false)}
+                  className="px-4 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+                >
+                  キャンセル
+                </button>
+                <button 
+                  onClick={handleSaveApiKey}
+                  className={`px-6 py-2 rounded-lg font-bold text-white shadow-sm transition-all flex items-center justify-center min-w-[120px] ${
+                    isSaved ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-indigo-600 hover:bg-indigo-700'
+                  }`}
+                >
+                  {isSaved ? (
+                    <><span className="mr-1"><Icons.Check /></span> 保存しました</>
+                  ) : (
+                    "保存する"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {errorMsg && (
+        <div className="max-w-4xl mx-auto px-4 mt-4">
+          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-md flex items-start">
+            <div className="text-red-500 mr-3 mt-0.5"><Icons.Alert /></div>
+            <div>
+              <p className="text-red-700 text-sm font-medium">{errorMsg}</p>
+              <button onClick={() => setErrorMsg('')} className="text-xs text-red-500 underline mt-1">閉じる</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="max-w-4xl mx-auto p-4 md:p-6 mt-4">
+        
+        {/* Step 1: Form */}
+        {step === 1 && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 animate-fade-in">
+            <h2 className="text-2xl font-bold mb-2">プロジェクトの初期設定</h2>
+            <p className="text-slate-500 mb-8">AIに最適な指示を出すため、あなたのビジネスの前提条件を入力してください。「曖昧な丸投げ」を防ぐための重要なステップです。</p>
+            
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">ビジネスモデル</label>
+                <select 
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                  value={businessData.type}
+                  onChange={(e) => setBusinessData({...businessData, type: e.target.value})}
+                >
+                  <option value="note・Tips等（テキスト記事販売）">note・Tips等（テキスト記事販売）</option>
+                  <option value="独自コンテンツ販売（動画講座・教材など）">独自コンテンツ販売（動画講座・教材など）</option>
+                  <option value="アフィリエイトブログ">アフィリエイトブログ</option>
+                  <option value="SNSマネタイズ">SNSマネタイズ</option>
+                  <option value="LINEスタンプ">LINEスタンプ</option>
+                  <option value="楽天ROOM">楽天ROOM</option>
+                  <option value="Kindle出版">Kindle出版</option>
+                  <option value="塗り絵">塗り絵</option>
+                  <option value="Etsy">Etsy</option>
+                  <option value="TikTok">TikTok</option>
+                  <option value="YouTubeショート">YouTubeショート</option>
+                  <option value="その他">その他</option>
+                </select>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">テーマ・ジャンル <span className="text-red-500">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="例：初心者向けのSNS運用、ダイエット術、副業ロードマップ"
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                  value={businessData.theme}
+                  onChange={(e) => setBusinessData({...businessData, theme: e.target.value})}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center justify-between">
+                  <span>あなたの「固有条件」<span className="text-red-500">*</span></span>
+                  <span className="text-xs font-normal text-slate-400">AIの一般論を防ぐための情報</span>
+                </label>
+                <textarea 
+                  rows="4"
+                  placeholder="例：&#13;&#10;・業界歴3年で〇〇の知識がある&#13;&#10;・過去にブログで挫折した経験がある&#13;&#10;・1日の作業時間は1時間のみ&#13;&#10;・初期費用はかけられない"
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow resize-none"
+                  value={businessData.conditions}
+                  onChange={(e) => setBusinessData({...businessData, conditions: e.target.value})}
+                ></textarea>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100">
+                <button 
+                  onClick={handleStartDesign}
+                  disabled={isLoading}
+                  className="w-full md:w-auto md:px-12 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center">
+                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                      AIを起動中...
+                    </span>
+                  ) : (
+                    <>リバースプロンプトを開始する <Icons.ArrowRight /></>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Step 2-5: Chat Interface */}
+        {step > 1 && (
+          <div className="flex flex-col h-[calc(100vh-180px)] min-h-[600px] bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in relative">
+            
+            {/* Chat Header Info */}
+            <div className="bg-slate-50 p-3 md:p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-slate-800 flex items-center">
+                  <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-sm mr-2">Step {step}</span>
+                  {stepsConfig[step-1].title}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">{getStepDescription()}</p>
+              </div>
+              
+              {/* Actions for steps 2 & 3 */}
+              {(step === 2 || step === 3) && phase === 'chat' && (
+                <button 
+                  onClick={handleRequestProposal}
+                  className="text-xs bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg font-semibold shadow-sm transition-colors whitespace-nowrap self-start md:self-auto"
+                >
+                  ヒアリングを終了し提案を作成
+                </button>
+              )}
+            </div>
+
+            {/* Message Area */}
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-slate-50/50">
+              {chatHistory.filter(msg => !msg.hidden).map((msg, idx) => (
+                <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                  <span className="text-[10px] text-slate-400 mb-1 ml-1 mr-1">
+                    {msg.role === 'user' ? 'あなた' : 'AI Assistant'}
+                  </span>
+                  <div 
+                    className={`max-w-[90%] md:max-w-[85%] rounded-2xl px-5 py-4 shadow-sm ${
+                      msg.role === 'user' 
+                        ? 'bg-indigo-600 text-white rounded-tr-none' 
+                        : 'bg-white border border-slate-200 text-slate-800 rounded-tl-none'
+                    }`}
+                  >
+                    {msg.role === 'user' ? (
+                      <div className="whitespace-pre-wrap text-sm md:text-base leading-relaxed">{msg.text}</div>
+                    ) : (
+                      <FormattedText text={msg.text} />
+                    )}
+                  </div>
+                </div>
+              ))}
+              
+              {/* Loading Indicator */}
+              {isLoading && (
+                <div className="flex flex-col items-start">
+                  <span className="text-[10px] text-slate-400 mb-1 ml-1">AI Assistant</span>
+                  <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-5 py-4 shadow-sm flex items-center space-x-2">
+                    <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                    <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                    <span className="text-sm text-slate-500 ml-2">思考中...</span>
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Input Area (Only for Chat phase in Step 2,3) */}
+            {(step === 2 || step === 3) && phase === 'chat' && !isLoading && (
+              <div className="p-4 bg-white border-t border-slate-200">
+                <form 
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const val = inputRef.current.value;
+                    if(val) {
+                      handleSendMessage(val);
+                      inputRef.current.value = '';
+                    }
+                  }}
+                  className="flex gap-2"
+                >
+                  <textarea 
+                    ref={inputRef}
+                    className="flex-1 p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none h-14"
+                    placeholder="AIの質問に回答してください..."
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        const val = inputRef.current.value;
+                        if(val) {
+                          handleSendMessage(val);
+                          inputRef.current.value = '';
+                        }
+                      }
+                    }}
+                  />
+                  <button 
+                    type="submit"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white w-14 h-14 rounded-xl flex items-center justify-center shadow-md transition-colors"
+                  >
+                    <Icons.Send />
+                  </button>
+                </form>
+                <p className="text-[10px] text-slate-400 mt-2 text-center">Shift + Enter で改行 / Enter で送信</p>
+              </div>
+            )}
+
+            {/* Next Step Action Panel (Shown when phase is 'done') */}
+            {phase === 'done' && step < 5 && (
+              <div className="p-4 bg-indigo-50 border-t border-indigo-100 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in">
+                <p className="text-sm text-indigo-800 font-medium">
+                  {step === 2 ? '商品の設計案が完成しました。次は集客戦略を組みます。' : ''}
+                  {step === 3 ? '集客戦略が完成しました。次はAIに「売れない理由」を批判させます。' : ''}
+                  {step === 4 ? '厳しい批判を経て戦略が改善されました。最後に全体像を統合検証します。' : ''}
+                </p>
+                <button 
+                  onClick={handleNextStep}
+                  className="w-full md:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center whitespace-nowrap"
+                >
+                  次のステップへ進む <Icons.ArrowRight />
+                </button>
+              </div>
+            )}
+
+            {/* Final Success Panel */}
+            {step === 5 && phase === 'done' && (
+              <div className="p-6 bg-emerald-50 border-t border-emerald-100 flex flex-col items-center justify-center text-center animate-fade-in space-y-4">
+                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-2">
+                  <Icons.Check />
+                </div>
+                <h3 className="text-xl font-bold text-emerald-800">戦略ロードマップ完成！</h3>
+                <p className="text-sm text-emerald-700 max-w-lg">
+                  あなたの固有条件に基づいた、商品と集客が完全に統合されたビジネスプランが完成しました。
+                  <br/>成功の秘訣は「習慣化（外圧）」です。この結果をコピーして保存し、行動を開始しましょう！
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3 mt-4">
+                  <button 
+                    id="copy-btn"
+                    onClick={handleCopyClipboard}
+                    className="px-6 py-3 bg-white border-2 border-emerald-500 text-emerald-700 font-bold rounded-xl hover:bg-emerald-50 transition-colors flex items-center justify-center"
+                  >
+                    チャット履歴をコピーする
+                  </button>
+                  <button 
+                    onClick={() => window.location.reload()}
+                    className="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 shadow-md transition-colors flex items-center justify-center"
+                  >
+                    新しく別のプランを作る
+                  </button>
+                </div>
+              </div>
+            )}
+            
+          </div>
+        )}
+      </main>
+
+      {/* Global CSS for Animations */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fadeIn 0.4s ease-out forwards;
+        }
+      `}} />
+    </div>
+  );
+}
